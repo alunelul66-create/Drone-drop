@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drone Drop Calculator</title>
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --bg2: #12161c;
+    --bg3: #1a2030;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8eaf0;
+    --text2: #8892a4;
+    --green: #00e5a0;
+    --green2: #00b87a;
+    --orange: #ff6b2b;
+    --purple: #7c6ef5;
+    --blue: #3b9eff;
+    --red: #ff4757;
+    --font: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* ── MODE TOGGLE ── */
+  #mode-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  #mode-bar .logo {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--green);
+    text-transform: uppercase;
+  }
+  .mode-btns { display: flex; gap: 6px; }
+  .mode-btn {
+    padding: 5px 14px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    font-family: var(--font);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    transition: all 0.15s;
+  }
+  .mode-btn.active {
+    background: var(--green);
+    color: #000;
+    border-color: var(--green);
+    font-weight: 700;
+  }
+
+  /* ── CALCULATOR MODE ── */
+  #calc-mode { padding: 16px; display: block; }
+  #overlay-mode { display: none; }
+
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .metric {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .metric-label {
+    font-size: 10px;
+    color: var(--text2);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .metric-val {
+    font-size: 20px;
+    color: var(--green);
+    font-weight: 700;
+  }
+  .metric-unit { font-size: 11px; color: var(--text2); margin-left: 3px; }
+
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ctrl-row:last-child { margin-bottom: 0; }
+  .ctrl-label {
+    font-size: 11px;
+    color: var(--text2);
+    min-width: 170px;
+  }
+  .ctrl-val {
+    font-size: 12px;
+    color: var(--green);
+    min-width: 70px;
+    text-align: right;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--bg3);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--green);
+    cursor: pointer;
+  }
+
+  select {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 5px 8px;
+    outline: none;
+  }
+
+  input[type=number] {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    padding: 5px 8px;
+    width: 90px;
+    outline: none;
+  }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  #map-wrap {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    background: var(--bg3);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+  #dropCanvas { width: 100%; height: 100%; display: block; }
+
+  .map-legend {
+    display: flex; gap: 16px; margin-top: 8px; flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  .pre-release {
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .pre-release strong { color: var(--green); font-size: 15px; }
+
+  /* ── CAMERA OVERLAY MODE ── */
+  #overlay-mode {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 45px);
+    overflow: hidden;
+    background: #000;
+  }
+
+  #camera-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    opacity: 0.9;
+  }
+
+  #no-camera {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #050810;
+    color: var(--text2);
+    font-size: 12px;
+    text-align: center;
+    gap: 10px;
+  }
+  #no-camera .icon { font-size: 36px; opacity: 0.3; }
+  #cam-btn {
+    margin-top: 10px;
+    padding: 8px 20px;
+    background: var(--green);
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+  }
+
+  /* HUD overlay elements */
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* Corner brackets */
+  .corner {
+    position: absolute;
+    width: 28px; height: 28px;
+    border-color: var(--green);
+    border-style: solid;
+    opacity: 0.7;
+  }
+  .corner-tl { top: 14px; left: 14px; border-width: 2px 0 0 2px; }
+  .corner-tr { top: 14px; right: 14px; border-width: 2px 2px 0 0; }
+  .corner-bl { bottom: 14px; left: 14px; border-width: 0 0 2px 2px; }
+  .corner-br { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; }
+
+  /* Top bar */
+  #hud-top {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 10px 14px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 100%);
+  }
+  .hud-block { display: flex; flex-direction: column; gap: 3px; }
+  .hud-label { font-size: 9px; letter-spacing: 0.15em; color: var(--green); text-transform: uppercase; }
+  .hud-value { font-size: 16px; color: #fff; font-weight: 700; line-height: 1; }
+  .hud-unit { font-size: 10px; color: var(--text2); }
+
+  /* Bottom bar */
+  #hud-bottom {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 10px 14px;
+    background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 100%);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  /* Mini map on HUD */
+  #hud-map-wrap {
+    width: 140px; height: 140px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  #hudCanvas { width: 100%; height: 100%; display: block; }
+  #hud-map-label {
+    position: absolute;
+    top: 3px; left: 4px;
+    font-size: 8px;
+    letter-spacing: 0.1em;
+    color: var(--green);
+    opacity: 0.8;
+  }
+
+  /* Crosshair */
+  #crosshair {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .ch-ring {
+    width: 44px; height: 44px;
+    border: 1px solid rgba(0,229,160,0.5);
+    border-radius: 50%;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+  }
+  .ch-dot {
+    width: 4px; height: 4px;
+    background: var(--green);
+    border-radius: 50%;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+  }
+  .ch-line {
+    background: rgba(0,229,160,0.4);
+    position: absolute;
+  }
+  .ch-h { width: 30px; height: 1px; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+  .ch-v { width: 1px; height: 30px; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+
+  /* Drop indicator — where payload will land relative to crosshair */
+  #drop-indicator {
+    position: absolute;
+    pointer-events: none;
+    transition: left 0.3s, top 0.3s;
+  }
+  .drop-ring {
+    width: 18px; height: 18px;
+    border: 2px solid var(--orange);
+    border-radius: 50%;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+    50% { opacity: 0.5; transform: translate(-50%,-50%) scale(1.4); }
+  }
+  .drop-label {
+    position: absolute;
+    top: 50%;
+    left: calc(50% + 14px);
+    transform: translateY(-50%);
+    font-size: 9px;
+    color: var(--orange);
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+  }
+
+  /* Wind arrow */
+  #wind-arrow {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* Quick controls inside overlay */
+  #hud-controls {
+    position: absolute;
+    right: 10px; top: 50%;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px;
+    pointer-events: all;
+  }
+  .hud-ctrl {
+    background: rgba(0,0,0,0.55);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex; flex-direction: column; gap: 4px;
+    min-width: 120px;
+  }
+  .hud-ctrl-label { font-size: 9px; color: var(--green); letter-spacing: 0.1em; text-transform: uppercase; }
+  .hud-ctrl-val { font-size: 13px; color: #fff; font-weight: 700; }
+  .hud-ctrl input[type=range] { width: 100%; }
+
+  /* Status bar */
+  #status-bar {
+    position: absolute;
+    top: 50%; left: 14px;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none;
+  }
+  .status-item {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: rgba(255,255,255,0.6);
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .status-dot.warn { background: var(--orange); animation: blink 1s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* Scanline effect */
+  #scanlines {
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.05) 2px,
+      rgba(0,0,0,0.05) 4px
+    );
+    pointer-events: none;
+  }
+
+  /* REC indicator */
+  #rec {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--red);
+    letter-spacing: 0.1em;
+  }
+  .rec-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--red);
+    animation: blink 1s ease-in-out infinite;
+  }
+
+  /* Timestamp */
+  #timestamp { font-size: 10px; color: rgba(255,255,255,0.5); }
+
+  /* Alert */
+  #drop-alert {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0,229,160,0.15);
+    border: 2px solid var(--green);
+    border-radius: 6px;
+    padding: 10px 24px;
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    color: var(--green);
+    font-weight: 700;
+    text-transform: uppercase;
+    display: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="mode-bar">
+  <div class="logo">▸ DroneDrop HUD v1.0</div>
+  <div class="mode-btns">
+    <button class="mode-btn active" onclick="setMode('calc')">Calculator</button>
+    <button class="mode-btn" onclick="setMode('overlay')">Camera Overlay</button>
+  </div>
+</div>
+
+<!-- ══════════ CALCULATOR MODE ══════════ -->
+<div id="calc-mode">
+
+  <div class="metrics-row">
+    <div class="metric">
+      <div class="metric-label">Forward drift</div>
+      <div class="metric-val"><span id="out-fwd">—</span><span class="metric-unit">m</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Wind drift</div>
+      <div class="metric-val"><span id="out-wind">—</span><span class="metric-unit">m</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Fall time</div>
+      <div class="metric-val"><span id="out-time">—</span><span class="metric-unit">s</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Total offset</div>
+      <div class="metric-val"><span id="out-total">—</span><span class="metric-unit">m</span></div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title">// Drone</div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Altitude (m)</span>
+          <input type="range" min="5" max="120" value="30" step="1" id="alt"
+            oninput="document.getElementById('alt-v').textContent=this.value+' m'; calc()">
+          <span class="ctrl-val" id="alt-v">30 m</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Drone speed (km/h)</span>
+          <input type="range" min="0" max="80" value="20" step="1" id="dspeed"
+            oninput="document.getElementById('dspeed-v').textContent=this.value+' km/h'; calc()">
+          <span class="ctrl-val" id="dspeed-v">20 km/h</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">// Wind</div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Wind speed (km/h)</span>
+          <input type="range" min="0" max="60" value="10" step="1" id="wspeed"
+            oninput="document.getElementById('wspeed-v').textContent=this.value+' km/h'; calc()">
+          <span class="ctrl-val" id="wspeed-v">10 km/h</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Wind angle (° rel. flight)</span>
+          <input type="range" min="0" max="360" value="90" step="5" id="wangle"
+            oninput="document.getElementById('wangle-v').textContent=this.value+'°'; calc()">
+          <span class="ctrl-val" id="wangle-v">90°</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-title">// Payload</div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Weight (g)</span>
+          <input type="range" min="50" max="5000" value="500" step="50" id="weight"
+            oninput="document.getElementById('weight-v').textContent=this.value+' g'; calc()">
+          <span class="ctrl-val" id="weight-v">500 g</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Drag profile</span>
+          <select id="drag" onchange="toggleCustom(); calc()">
+            <option value="0.47">Sphere / round bottle</option>
+            <option value="0.82">Flat-bottom bottle</option>
+            <option value="1.2">Open box / leaflet</option>
+            <option value="0.3">Dense cylinder (can)</option>
+            <option value="custom">Custom Cd…</option>
+          </select>
+          <span class="ctrl-val"></span>
+        </div>
+        <div class="ctrl-row" id="custom-row" style="display:none">
+          <span class="ctrl-label">Custom drag coeff (Cd)</span>
+          <input type="number" id="custom-cd" min="0.1" max="3" step="0.01" value="0.5"
+            oninput="calc()">
+          <span class="ctrl-val"></span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Cross-section area (cm²)</span>
+          <input type="range" min="2" max="200" value="30" step="1" id="area"
+            oninput="document.getElementById('area-v').textContent=this.value+' cm²'; calc()">
+          <span class="ctrl-val" id="area-v">30 cm²</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">// Drop zone map</div>
+        <div id="map-wrap">
+          <canvas id="dropCanvas"></canvas>
+        </div>
+        <div class="map-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#00e5a0"></div>Landing point</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#7c6ef5"></div>Drone drift</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#ff6b2b"></div>Wind</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pre-release">
+    ↗ Pre-release distance: release payload <strong id="pre-hint">—</strong> ahead of target at current drone speed
+  </div>
+</div>
+
+<!-- ══════════ CAMERA OVERLAY MODE ══════════ -->
+<div id="overlay-mode">
+
+  <video id="camera-feed" autoplay playsinline muted></video>
+
+  <div id="no-camera">
+    <div class="icon">📷</div>
+    <div>No camera connected</div>
+    <div style="font-size:11px; max-width:260px; line-height:1.6; margin-top:4px;">
+      Connect your drone camera or use your device camera to see the live HUD overlay
+    </div>
+    <button id="cam-btn" onclick="startCamera()">Enable Camera</button>
+    <div style="font-size:10px; margin-top:6px; color:#444; max-width:260px;">
+      For drone integration, see the guide below. On mobile, this uses your rear camera.
+    </div>
+  </div>
+
+  <div id="scanlines"></div>
+
+  <div id="hud">
+    <!-- Corner brackets -->
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+
+    <!-- Top HUD bar -->
+    <div id="hud-top">
+      <div style="display:flex; gap:20px; align-items:flex-start;">
+        <div class="hud-block">
+          <div class="hud-label">Alt</div>
+          <div class="hud-value"><span id="h-alt">30</span><span class="hud-unit">m</span></div>
+        </div>
+        <div class="hud-block">
+          <div class="hud-label">Speed</div>
+          <div class="hud-value"><span id="h-speed">20</span><span class="hud-unit">km/h</span></div>
+        </div>
+        <div class="hud-block">
+          <div class="hud-label">Wind</div>
+          <div class="hud-value"><span id="h-wind">10</span><span class="hud-unit">km/h</span></div>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+        <div id="rec"><div class="rec-dot"></div>REC</div>
+        <div id="timestamp">00:00:00</div>
+      </div>
+    </div>
+
+    <!-- Crosshair center -->
+    <div id="crosshair">
+      <div class="ch-ring"></div>
+      <div class="ch-line ch-h"></div>
+      <div class="ch-line ch-v"></div>
+      <div class="ch-dot"></div>
+    </div>
+
+    <!-- Drop landing indicator (offset from crosshair) -->
+    <div id="drop-indicator">
+      <div class="drop-ring"></div>
+      <div class="drop-label" id="drop-label-text">LAND</div>
+    </div>
+
+    <!-- Status left -->
+    <div id="status-bar">
+      <div class="status-item"><div class="status-dot"></div>GPS LOCK</div>
+      <div class="status-item"><div class="status-dot"></div>AUTH OK</div>
+      <div class="status-item" id="wind-status"><div class="status-dot"></div>WIND SAFE</div>
+    </div>
+
+    <!-- Quick sliders right -->
+    <div id="hud-controls">
+      <div class="hud-ctrl">
+        <div class="hud-ctrl-label">Altitude</div>
+        <div class="hud-ctrl-val"><span id="h2-alt">30</span> m</div>
+        <input type="range" min="5" max="120" value="30" step="1" id="h-alt-ctrl"
+          oninput="syncFromHud('alt',this.value,'h2-alt','h-alt'); calc(); updateHud()">
+      </div>
+      <div class="hud-ctrl">
+        <div class="hud-ctrl-label">Drone speed</div>
+        <div class="hud-ctrl-val"><span id="h2-speed">20</span> km/h</div>
+        <input type="range" min="0" max="80" value="20" step="1" id="h-spd-ctrl"
+          oninput="syncFromHud('dspeed',this.value,'h2-speed','h-speed'); calc(); updateHud()">
+      </div>
+      <div class="hud-ctrl">
+        <div class="hud-ctrl-label">Wind speed</div>
+        <div class="hud-ctrl-val"><span id="h2-wind">10</span> km/h</div>
+        <input type="range" min="0" max="60" value="10" step="1" id="h-wnd-ctrl"
+          oninput="syncFromHud('wspeed',this.value,'h2-wind','h-wind'); calc(); updateHud()">
+      </div>
+      <div class="hud-ctrl">
+        <div class="hud-ctrl-label">Wind angle</div>
+        <div class="hud-ctrl-val"><span id="h2-wangle">90</span>°</div>
+        <input type="range" min="0" max="360" value="90" step="5" id="h-wa-ctrl"
+          oninput="syncFromHud('wangle',this.value,'h2-wangle',null); calc(); updateHud()">
+      </div>
+    </div>
+
+    <!-- Bottom bar -->
+    <div id="hud-bottom">
+      <div>
+        <div style="font-size:9px; color:var(--green); letter-spacing:0.1em; margin-bottom:4px;">DROP OFFSET</div>
+        <div style="font-size:18px; color:#fff; font-weight:700;">
+          <span id="h-total">—</span><span style="font-size:11px; color:var(--text2); margin-left:3px;">m total</span>
+        </div>
+        <div style="font-size:10px; color:var(--text2); margin-top:2px;">
+          Release <span id="h-prerel" style="color:var(--orange);">—</span> ahead
+        </div>
+      </div>
+      <div id="hud-map-wrap">
+        <canvas id="hudCanvas"></canvas>
+        <div id="hud-map-label">DROP MAP</div>
+      </div>
+    </div>
+
+    <!-- Drop alert overlay -->
+    <div id="drop-alert">◉ DROP RELEASED</div>
+  </div>
+</div>
+
+<script>
+const g = 9.81, rho = 1.225;
+let lastResult = {};
+
+function v(id){ return parseFloat(document.getElementById(id).value); }
+
+function simulate(){
+  const alt = v('alt'), droneKmh = v('dspeed'), weightG = v('weight');
+  const windKmh = v('wspeed'), wAngleDeg = v('wangle'), areaCm2 = v('area');
+  const dragEl = document.getElementById('drag');
+  let Cd = parseFloat(dragEl.value);
+  if(dragEl.value === 'custom') Cd = parseFloat(document.getElementById('custom-cd').value)||0.5;
+
+  const m = weightG/1000, A = areaCm2/10000;
+  const droneMs = droneKmh/3.6, windMs = windKmh/3.6;
+  const wAngleRad = wAngleDeg * Math.PI/180;
+  const k = 0.5*rho*Cd*A;
+
+  let t=0, vy=0, dist=0;
+  const dt=0.05;
+  while(t<120){
+    const Fd = k*vy*vy/m;
+    vy += (g-Fd)*dt; dist += vy*dt; t+=dt;
+    if(dist>=alt) break;
+  }
+
+  const fwdDrift = droneMs*t;
+  const windX = windMs*Math.sin(wAngleRad)*t;
+  const windY = windMs*Math.cos(wAngleRad)*t;
+  const totalOffset = Math.sqrt((fwdDrift+windY)**2 + windX**2);
+
+  lastResult = { fwdDrift, windX, windY, totalOffset, t, wAngleRad, windMs };
+  return lastResult;
+}
+
+function calc(){
+  const r = simulate();
+  document.getElementById('out-fwd').textContent = r.fwdDrift.toFixed(1);
+  document.getElementById('out-wind').textContent = Math.sqrt(r.windX**2+r.windY**2).toFixed(1);
+  document.getElementById('out-time').textContent = r.t.toFixed(1);
+  document.getElementById('out-total').textContent = r.totalOffset.toFixed(1);
+  document.getElementById('pre-hint').textContent = r.fwdDrift.toFixed(1) + ' m';
+  drawCalcMap();
+  updateHud();
+}
+
+function drawCalcMap(){
+  const canvas = document.getElementById('dropCanvas');
+  const wrap = document.getElementById('map-wrap');
+  if(!wrap.clientWidth) return;
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const W=wrap.clientWidth, H=wrap.clientHeight;
+  ctx.clearRect(0,0,W,H);
+
+  const r = lastResult;
+  const maxR = Math.max(Math.abs(r.fwdDrift)+Math.abs(r.windY)+4, Math.abs(r.windX)+4, 5);
+  const scale = (Math.min(W,H)*0.38)/maxR;
+  const ox=W/2, oy=H/2;
+
+  for(let i=1;i<=4;i++){
+    ctx.beginPath(); ctx.arc(ox,oy,i*scale*maxR/4,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=1; ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=0.5;
+  ctx.beginPath(); ctx.moveTo(ox,0); ctx.lineTo(ox,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,oy); ctx.lineTo(W,oy); ctx.stroke();
+
+  ctx.font='10px monospace'; ctx.fillStyle='rgba(0,229,160,0.5)'; ctx.textAlign='center';
+  ctx.fillText('N',ox,12);
+
+  const wLen=36;
+  ctx.strokeStyle='#ff6b2b'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(ox,oy);
+  ctx.lineTo(ox+wLen*Math.sin(r.wAngleRad), oy-wLen*Math.cos(r.wAngleRad));
+  ctx.stroke();
+  ctx.fillStyle='#ff6b2b'; ctx.font='9px monospace'; ctx.textAlign='left';
+  ctx.fillText('W', ox+wLen*Math.sin(r.wAngleRad)+3, oy-wLen*Math.cos(r.wAngleRad));
+
+  const lx = ox + r.fwdDrift*scale;
+  const ly = oy - r.windY*scale;
+  const lxf = lx + r.windX*scale;
+
+  ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.setLineDash([3,3]); ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(lxf,ly); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle='#7c6ef5'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(lx,oy); ctx.stroke();
+
+  ctx.strokeStyle='#00e5a0'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(lx,oy); ctx.lineTo(lxf,ly); ctx.stroke();
+
+  ctx.beginPath(); ctx.arc(lxf,ly,6,0,Math.PI*2);
+  ctx.fillStyle='#00e5a0'; ctx.fill();
+
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(ox-5,oy); ctx.lineTo(ox+5,oy);
+  ctx.moveTo(ox,oy-5); ctx.lineTo(ox,oy+5); ctx.stroke();
+
+  ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.font='9px monospace'; ctx.textAlign='center';
+  ctx.fillText(r.totalOffset.toFixed(1)+'m', lxf, ly+14);
+}
+
+function drawHudMap(){
+  const canvas = document.getElementById('hudCanvas');
+  const wrap = document.getElementById('hud-map-wrap');
+  if(!wrap.clientWidth) return;
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const W=wrap.clientWidth, H=wrap.clientHeight;
+  ctx.clearRect(0,0,W,H);
+
+  const r = lastResult;
+  if(!r.totalOffset) return;
+  const maxR = Math.max(Math.abs(r.fwdDrift)+Math.abs(r.windY)+2, Math.abs(r.windX)+2, 3);
+  const scale = (Math.min(W,H)*0.38)/maxR;
+  const ox=W/2, oy=H/2;
+
+  ctx.strokeStyle='rgba(0,229,160,0.1)';
+  for(let i=1;i<=3;i++){
+    ctx.beginPath(); ctx.arc(ox,oy,i*scale*maxR/3,0,Math.PI*2);
+    ctx.lineWidth=0.5; ctx.stroke();
+  }
+
+  const lx=ox+r.fwdDrift*scale, ly=oy-r.windY*scale, lxf=lx+r.windX*scale;
+  ctx.strokeStyle='rgba(0,229,160,0.4)'; ctx.setLineDash([2,2]);
+  ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(lxf,ly); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath(); ctx.arc(lxf,ly,4,0,Math.PI*2);
+  ctx.fillStyle='#00e5a0'; ctx.fill();
+
+  ctx.strokeStyle='rgba(255,255,255,0.6)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(ox-3,oy); ctx.lineTo(ox+3,oy);
+  ctx.moveTo(ox,oy-3); ctx.lineTo(ox,oy+3); ctx.stroke();
+}
+
+function updateHud(){
+  const r = lastResult;
+  if(!r.totalOffset && r.totalOffset !== 0) return;
+
+  document.getElementById('h-total').textContent = r.totalOffset.toFixed(1);
+  document.getElementById('h-prerel').textContent = (r.fwdDrift||0).toFixed(1) + ' m';
+
+  const wSpeed = v('wspeed');
+  const ws = document.getElementById('wind-status');
+  const dot = ws.querySelector('.status-dot');
+  if(wSpeed > 30){ dot.className='status-dot warn'; ws.childNodes[1].textContent='WIND HIGH'; }
+  else { dot.className='status-dot'; ws.childNodes[1].textContent='WIND SAFE'; }
+
+  const wrap = document.getElementById('overlay-mode');
+  const cw = wrap.clientWidth||360, ch = wrap.clientHeight||640;
+
+  const px_per_m = Math.min(cw,ch) / Math.max(r.totalOffset*4, 20);
+  const cx = cw/2, cy = ch/2;
+  const dx = cx + r.windX * px_per_m;
+  const dy = cy - (r.fwdDrift + r.windY) * px_per_m;
+
+  const di = document.getElementById('drop-indicator');
+  di.style.left = (dx - 9) + 'px';
+  di.style.top  = (dy - 9) + 'px';
+
+  const dist = r.totalOffset.toFixed(1);
+  document.getElementById('drop-label-text').textContent = dist + 'm';
+
+  drawHudMap();
+}
+
+function toggleCustom(){
+  const show = document.getElementById('drag').value === 'custom';
+  document.getElementById('custom-row').style.display = show ? 'flex' : 'none';
+}
+
+function setMode(m){
+  document.getElementById('calc-mode').style.display = m==='calc' ? 'block' : 'none';
+  document.getElementById('overlay-mode').style.display = m==='overlay' ? 'block' : 'none';
+  document.querySelectorAll('.mode-btn').forEach((b,i)=>{
+    b.classList.toggle('active', (i===0&&m==='calc')||(i===1&&m==='overlay'));
+  });
+  if(m==='overlay') updateHud();
+}
+
+function syncFromHud(calcId, val, hudDispId, hudTopId){
+  document.getElementById(calcId).value = val;
+  document.getElementById(hudDispId).textContent = val;
+  if(hudTopId) document.getElementById(hudTopId).textContent = val;
+  const units = {alt:' m', dspeed:' km/h', wspeed:' km/h', wangle:'°'};
+  const labels = {alt:'alt-v', dspeed:'dspeed-v', wspeed:'wspeed-v', wangle:'wangle-v'};
+  if(labels[calcId]) document.getElementById(labels[calcId]).textContent = val + (units[calcId]||'');
+}
+
+async function startCamera(){
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width:{ideal:1280}, height:{ideal:720} }
+    });
+    const vid = document.getElementById('camera-feed');
+    vid.srcObject = stream;
+    document.getElementById('no-camera').style.display = 'none';
+  } catch(e){
+    alert('Camera access denied or unavailable.\n\nFor drone integration, use the OSD overlay method — see the integration guide in the HTML comments.');
+  }
+}
+
+function tick(){
+  const now = new Date();
+  const ts = now.toTimeString().split(' ')[0];
+  const el = document.getElementById('timestamp');
+  if(el) el.textContent = ts;
+}
+
+window.addEventListener('resize', ()=>{ drawCalcMap(); drawHudMap(); updateHud(); });
+setInterval(tick, 1000);
+calc();
+tick();
+</script>
+
+<!--
+================================================================================
+ DRONE CAMERA INTEGRATION GUIDE
+================================================================================
+
+METHOD 1 — RTSP/MJPEG Stream (Most Common for DJI, Parrot, Autel etc.)
+------------------------------------------------------------------------
+Replace the <video> element with a stream player:
+
+1. Install JSMpeg: <script src="https://jsmpeg.com/jsmpeg.min.js"></script>
+
+2. Set up a WebSocket relay on your ground station PC:
+   python3 -m pip install node-rtsp-stream
+   node stream.js (see: https://github.com/kyriesent/node-rtsp-stream)
+
+3. Replace <video id="camera-feed"> with:
+   <canvas id="camera-feed"></canvas>
+   <script>
+     const player = new JSMpeg.Player('ws://localhost:9999', {
+       canvas: document.getElementById('camera-feed')
+     });
+   </script>
+
+METHOD 2 — OSD/Telemetry Overlay via MAVLink (ArduPilot / PX4)
+---------------------------------------------------------------
+Connect your flight controller via MAVLink WebSocket (e.g. using MAVProxy):
+
+   mavproxy.py --master=/dev/ttyUSB0 --out=udp:localhost:14550
+
+Then read live telemetry:
+   const ws = new WebSocket('ws://localhost:14550');
+   ws.onmessage = (msg) => {
+     const data = JSON.parse(msg.data);
+     document.getElementById('h-alt-ctrl').value = data.altitude;
+     document.getElementById('h-spd-ctrl').value = data.groundspeed * 3.6;
+     syncFromHud('alt', data.altitude, 'h2-alt', 'h-alt');
+     syncFromHud('dspeed', (data.groundspeed*3.6).toFixed(0), 'h2-speed', 'h-speed');
+     calc();
+   };
+
+METHOD 3 — Mobile / Tablet on Ground Station
+--------------------------------------------
+Open this file in Chrome/Safari on your phone or tablet.
+Use "Camera Overlay" mode and enable camera — it uses your rear camera.
+Useful for ground-level drop confirmation with a secondary observer.
+
+METHOD 4 — Goggles / FPV Screen
+---------------------------------
+Load this page on a Raspberry Pi or mini-PC connected to your monitor/goggles.
+Use a video capture card to pipe the drone FPV feed into the <video> element:
+
+   const stream = await navigator.mediaDevices.getUserMedia({
+     video: { deviceId: { exact: captureCardDeviceId } }
+   });
+   document.getElementById('camera-feed').srcObject = stream;
+
+METHOD 5 — Skyward / DJI SDK Integration
+-----------------------------------------
+DJI Mobile SDK returns camera frames via callback. In a hybrid app (Capacitor/Cordova):
+   - Render DJI frames to a native <canvas> beneath this HTML overlay
+   - Pass telemetry (altitude, speed) into syncFromHud() calls
+
+================================================================================
+-->
+
+</body>
+</html>
